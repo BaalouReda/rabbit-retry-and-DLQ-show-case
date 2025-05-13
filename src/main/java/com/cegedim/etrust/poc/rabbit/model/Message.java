@@ -1,5 +1,7 @@
 package com.cegedim.etrust.poc.rabbit.model;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
@@ -11,9 +13,16 @@ public class Message implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @NotBlank(message = "Message ID is required")
     private String id;
+
+    @NotNull(message = "Message content is required")
     private String content;
+
+    @NotNull(message = "Message timestamp is required")
     private LocalDateTime timestamp;
+
+    @NotBlank(message = "Message type is required")
     private String type;
 
     public Message() {

@@ -1,21 +1,20 @@
-# RabbitMQ Publisher-Subscriber System
+# RabbitMQ Subscriber System
 
-This project implements a publisher-subscriber system using RabbitMQ with robust error handling, retry mechanism, and a "trash" system for failed messages.
+This project implements a robust RabbitMQ subscriber system with error handling, retry mechanism, and a "trash" system for failed messages. The focus is solely on the subscriber functionality, making it ideal for integration into existing systems that already have message producers.
 
 ## Architecture
 
 The system consists of the following components:
 
-1. **Publisher**: Sends messages to RabbitMQ
-2. **Subscriber**: Consumes messages from RabbitMQ with error handling and retry mechanism
-3. **Dead Letter Queue**: Stores messages that failed processing after maximum retries
-4. **Failed Message Repository**: Database storage for messages that couldn't be processed
+1. **Subscriber**: Consumes messages from RabbitMQ with error handling and retry mechanism
+2. **Dead Letter Queue**: Stores messages that failed processing after maximum retries
+3. **Failed Message Repository**: Database storage for messages that couldn't be processed
 
 ### Docker Compose Setup
 
 The application is containerized using Docker and can be run using Docker Compose with the following services:
 
-1. **Spring Boot Application**: The main application that provides the publisher, subscriber, and REST API
+1. **Spring Boot Application**: The main application that provides the subscriber functionality
 2. **RabbitMQ**: Message broker with management plugin for monitoring queues and exchanges
 3. **PostgreSQL**: Database for storing failed messages
 
@@ -23,14 +22,12 @@ This setup ensures that all components are properly configured and can communica
 
 ## Features
 
-- Message publishing with automatic ID generation
 - Message consumption with validation
 - Support for different message types (TEXT, JSON)
 - Error handling for invalid messages (non-consumable)
-- Retry mechanism for processing errors
+- Retry mechanism for processing errors with exponential backoff
 - Dead letter queue for messages that failed after maximum retries
 - Database storage for failed messages with error information
-- REST API for publishing messages and retrieving failed messages
 
 ## Error Handling
 
@@ -87,52 +84,54 @@ spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
 
 ## Usage
 
-### Publishing Messages
+### Consuming Messages
 
-You can publish messages using the REST API:
+The subscriber automatically consumes messages from the configured RabbitMQ queue. To use the subscriber in your application:
 
-```bash
-# Publish a text message
-curl -X POST http://localhost:8080/api/messages/publish \
-  -H "Content-Type: application/json" \
-  -d '{"content": "Hello, World!", "type": "TEXT"}'
+1. Configure the RabbitMQ connection in `application.properties`
+2. Ensure the queue exists in your RabbitMQ server
+3. Deploy the application
+4. Send messages to the queue using any RabbitMQ producer
 
-# Publish a JSON message
-curl -X POST http://localhost:8080/api/messages/publish \
-  -H "Content-Type: application/json" \
-  -d '{"content": "{\"name\":\"John\",\"age\":30}", "type": "JSON"}'
-```
+The subscriber will process messages based on their type:
+- TEXT messages: Simple text processing
+- JSON messages: JSON validation and processing
 
-### Retrieving Failed Messages
+### Handling Failed Messages
 
-You can retrieve failed messages using the REST API:
+Failed messages are automatically stored in the database. You can query the database directly to retrieve and analyze failed messages:
 
-```bash
-# Get all failed messages
-curl -X GET http://localhost:8080/api/messages/failed
+```sql
+-- Get all failed messages
+SELECT * FROM failed_messages;
 
-# Get failed messages by error type
-curl -X GET http://localhost:8080/api/messages/failed/by-error-type?errorType=INVALID_FORMAT
+-- Get failed messages by error type
+SELECT * FROM failed_messages WHERE error_type = 'INVALID_FORMAT';
 
-# Get failed messages by time range
-curl -X GET http://localhost:8080/api/messages/failed/by-time-range?start=2023-01-01T00:00:00&end=2023-12-31T23:59:59
+-- Get failed messages by time range
+SELECT * FROM failed_messages WHERE failed_at BETWEEN '2023-01-01 00:00:00' AND '2023-12-31 23:59:59';
 
-# Get failed messages by queue
-curl -X GET http://localhost:8080/api/messages/failed/by-queue?queueName=rabbit-poc-message-queue
+-- Get failed messages by queue
+SELECT * FROM failed_messages WHERE original_queue = 'rabbit-poc-message-queue';
 
-# Get failed messages by retry count
-curl -X GET http://localhost:8080/api/messages/failed/by-retry-count?minRetryCount=3
+-- Get failed messages by retry count
+SELECT * FROM failed_messages WHERE retry_count >= 3;
 ```
 
 ## Testing
 
-The project includes integration tests that demonstrate how to use the publisher and subscriber components. You can run the tests using:
+The project includes integration tests that demonstrate how to use the subscriber functionality. For testing purposes only, a simplified message publisher is included. You can run the tests using:
 
 ```bash
 ./mvnw test
 ```
 
-The tests use an in-memory H2 database and a test RabbitMQ configuration to avoid affecting the main application.
+The tests use an in-memory H2 database and a test RabbitMQ configuration to avoid affecting the main application. The test cases verify:
+
+1. Processing of valid text messages
+2. Processing of valid JSON messages
+3. Handling of invalid JSON messages
+4. Handling of messages with unsupported types
 
 ## Requirements
 
@@ -156,11 +155,9 @@ The easiest way to run the application is using Docker Compose, which will start
    docker-compose up -d
    ```
 
-3. Access the application at http://localhost:8080
+3. Access the RabbitMQ management console at http://localhost:15672 (username: guest, password: guest) to publish test messages
 
-4. Access the RabbitMQ management console at http://localhost:15672 (username: guest, password: guest)
-
-5. To stop the services:
+4. To stop the services:
    ```bash
    docker-compose down
    ```
@@ -176,6 +173,8 @@ If you prefer to run the application locally:
    ```bash
    ./mvnw spring-boot:run
    ```
+
+5. Use the RabbitMQ management console or any RabbitMQ client to publish messages to the configured queue
 
 ## License
 
