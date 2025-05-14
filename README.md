@@ -16,7 +16,6 @@ The application is containerized using Docker and can be run using Docker Compos
 
 1. **Spring Boot Application**: The main application that provides the subscriber functionality
 2. **RabbitMQ**: Message broker with management plugin for monitoring queues and exchanges
-3. **PostgreSQL**: Database for storing failed messages
 
 This setup ensures that all components are properly configured and can communicate with each other without manual setup.
 
@@ -24,23 +23,23 @@ This setup ensures that all components are properly configured and can communica
 
 - Message consumption with validation
 - Support for different message types (TEXT, JSON)
+- Define at configuration level retryable  and DLQ exceptions 
 - Error handling for invalid messages (non-consumable)
 - Retry mechanism for processing errors with exponential backoff
 - Dead letter queue for messages that failed after maximum retries
-- Database storage for failed messages with error information
+- Consumer that consumes the valid messages and store them in the db
 
 ## Error Handling
 
 The system handles two types of errors:
 
-1. **Non-consumable messages**: Messages that are invalid and cannot be processed (e.g., invalid format, unsupported type). These are immediately sent to the dead letter queue and stored in the database.
+1. **Non-consumable messages**: Messages that are invalid and cannot be processed (e.g., invalid format, unsupported type). These are immediately sent to the dead letter queue.
 
 2. **Processing errors**: Errors that occur during message processing. The system uses a configurable approach to handle these errors:
    - Exceptions can be configured to be retried or sent directly to the dead letter queue based on their type
    - For exceptions configured for retry, the system will retry processing up to a configurable maximum number of attempts
    - If the message still fails after the maximum retries, it is sent to the dead letter queue
    - For exceptions configured for direct DLQ, the message is immediately sent to the dead letter queue without retry
-   - All failed messages are stored in the database with error information
 
 The system uses reflection to determine how to handle each exception type, allowing for fine-grained control over error handling without modifying the code.
 

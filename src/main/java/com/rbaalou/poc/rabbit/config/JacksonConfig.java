@@ -1,4 +1,4 @@
-package com.cegedim.etrust.poc.rabbit.config;
+package com.rbaalou.poc.rabbit.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;

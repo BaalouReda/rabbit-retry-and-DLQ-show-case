@@ -1,4 +1,4 @@
-package com.cegedim.etrust.poc.rabbit.entity;
+package com.rbaalou.poc.rabbit.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

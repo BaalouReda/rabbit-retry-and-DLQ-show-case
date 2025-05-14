@@ -1,10 +1,9 @@
-package com.cegedim.etrust.poc.rabbit.service;
+package com.rbaalou.poc.rabbit.service;
 
-import com.cegedim.etrust.poc.rabbit.error.MessageProcessingException;
-import com.cegedim.etrust.poc.rabbit.error.MessageProcessingException.InvalidMessageException;
-import com.cegedim.etrust.poc.rabbit.model.Message;
-import com.cegedim.etrust.poc.rabbit.entity.FailedMessage;
-import com.cegedim.etrust.poc.rabbit.repository.FailedMessageRepository;
+import com.rbaalou.poc.rabbit.error.MessageProcessingException;
+import com.rbaalou.poc.rabbit.model.Message;
+import com.rbaalou.poc.rabbit.entity.FailedMessage;
+import com.rbaalou.poc.rabbit.repository.FailedMessageRepository;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

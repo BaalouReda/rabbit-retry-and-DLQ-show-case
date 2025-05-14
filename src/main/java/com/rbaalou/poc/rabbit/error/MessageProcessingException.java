@@ -1,4 +1,4 @@
-package com.cegedim.etrust.poc.rabbit.error;
+package com.rbaalou.poc.rabbit.error;
 
 /**
  * Base class for message processing exceptions.

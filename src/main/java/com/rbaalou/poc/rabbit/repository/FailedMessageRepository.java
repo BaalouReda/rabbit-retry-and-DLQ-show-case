@@ -1,6 +1,6 @@
-package com.cegedim.etrust.poc.rabbit.repository;
+package com.rbaalou.poc.rabbit.repository;
 
-import com.cegedim.etrust.poc.rabbit.entity.FailedMessage;
+import com.rbaalou.poc.rabbit.entity.FailedMessage;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

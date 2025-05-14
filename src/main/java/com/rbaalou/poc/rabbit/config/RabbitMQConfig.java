@@ -1,6 +1,7 @@
-package com.cegedim.etrust.poc.rabbit.config;
+package com.rbaalou.poc.rabbit.config;
 
-import com.cegedim.etrust.poc.rabbit.annotation.EtrustRabbitListenerAnnotationBeanPostProcessor;
+import com.rbaalou.poc.rabbit.annotation.EtrustRabbitListenerAnnotationBeanPostProcessor;
+import com.rbaalou.poc.rabbit.error.MessageErrorHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.*;
@@ -12,8 +13,8 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFacto
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
+import com.rbaalou.poc.rabbit.error.CustomMessageRecoverer;
 import org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer;
-import com.cegedim.etrust.poc.rabbit.error.CustomMessageRecoverer;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.MessageConverter;
@@ -38,6 +39,7 @@ import java.util.Map;
  * Works with Spring Boot's autoconfiguration for RabbitMQ.
  * 
  * @see RabbitAutoConfiguration
+ * @author rbaalou
  */
 @Configuration
 @EnableRabbit
@@ -82,6 +84,8 @@ public class RabbitMQConfig {
 
     @Value("${rabbitmq.json.trusted-packages:}")
     private String trustedPackages;
+
+    private Map<Class<? extends Throwable>, Boolean> retryableExceptionMap = new HashMap<> ();
 
     /**
      * Creates the main queue with dead letter exchange configuration.
@@ -150,8 +154,6 @@ public class RabbitMQConfig {
     @Primary
     public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
-
-        // Configure type mapper with trusted packages
         if (trustedPackages != null && !trustedPackages.isEmpty()) {
             DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
             typeMapper.setTrustedPackages(trustedPackages.split(","));
@@ -176,7 +178,7 @@ public class RabbitMQConfig {
     /**
      * Creates a custom RabbitListenerAnnotationBeanPostProcessor that supports
      * automatic retry and DLQ functionality.
-     * 
+     *
      * @param messageErrorHandler the message error handler to use for storing failed messages
      * @return the custom bean post processor
      */
@@ -184,19 +186,15 @@ public class RabbitMQConfig {
     @Primary
     @ConditionalOnMissingBean(name = RabbitListenerConfigUtils.RABBIT_LISTENER_ANNOTATION_PROCESSOR_BEAN_NAME)
     public RabbitListenerAnnotationBeanPostProcessor rabbitListenerAnnotationProcessor(
-            com.cegedim.etrust.poc.rabbit.error.MessageErrorHandler messageErrorHandler,
+            MessageErrorHandler messageErrorHandler,
             ObjectMapper objectMapper) {
         EtrustRabbitListenerAnnotationBeanPostProcessor processor = new EtrustRabbitListenerAnnotationBeanPostProcessor();
-        processor.setMessageErrorHandler(messageErrorHandler);
-        processor.setObjectMapper(objectMapper);
-        processor.setRetryExceptionClassNames(retryExceptionClassNames);
-        processor.setDlqExceptionClassNames(dlqExceptionClassNames);
         return processor;
     }
 
     /**
      * Creates the RabbitListenerEndpointRegistry.
-     * 
+     *
      * @return the registry
      */
     @Bean(name = RabbitListenerConfigUtils.RABBIT_LISTENER_ENDPOINT_REGISTRY_BEAN_NAME)
@@ -224,49 +222,15 @@ public class RabbitMQConfig {
         backOffPolicy.setMultiplier(multiplier);
         backOffPolicy.setMaxInterval(maxInterval);
         retryTemplate.setBackOffPolicy(backOffPolicy);
-
-        Map<Class<? extends Throwable>, Boolean> retryableExceptions = new HashMap<>();
-
-        retryableExceptions.put(Exception.class, true);
-
-        if (retryExceptionClassNames != null && !retryExceptionClassNames.isEmpty()) {
-            for (String className : retryExceptionClassNames.split(",")) {
-                try {
-                    Class<?> exceptionClass = Class.forName(className.trim());
-                    if (Throwable.class.isAssignableFrom(exceptionClass)) {
-                        @SuppressWarnings("unchecked")
-                        Class<? extends Throwable> throwableClass = (Class<? extends Throwable>) exceptionClass;
-                        retryableExceptions.put(throwableClass, true);
-                    }
-                } catch (ClassNotFoundException e) {
-                    log.warn ("class not found: {}", className);
-                }
-            }
-        }
-
-        if (dlqExceptionClassNames != null && !dlqExceptionClassNames.isEmpty()) {
-            for (String className : dlqExceptionClassNames.split(",")) {
-                try {
-                    Class<?> exceptionClass = Class.forName(className.trim());
-                    if (Throwable.class.isAssignableFrom(exceptionClass)) {
-                        @SuppressWarnings("unchecked")
-                        Class<? extends Throwable> throwableClass = (Class<? extends Throwable>) exceptionClass;
-                        retryableExceptions.put(throwableClass, false);
-                    }
-                } catch (ClassNotFoundException e) {
-                    log.warn ("class not found: {}", className);
-                }
-            }
-        }
-
-        RetryPolicy retryPolicy = new SimpleRetryPolicy(maxRetryAttempts, retryableExceptions, true);
+        RetryPolicy retryPolicy = new SimpleRetryPolicy(maxRetryAttempts, setRetryableExceptionMap (), true);
         retryTemplate.setRetryPolicy(retryPolicy);
 
+        retryTemplate.registerListener (new CustomRetryListner());
         factory.setAdviceChain(
                 RetryInterceptorBuilder
                         .stateless()
                         .retryOperations(retryTemplate)
-                        .recoverer(customMessageRecoverer)
+                        .recoverer(new RejectAndDontRequeueRecoverer())
                         .build()
         );
 
@@ -274,9 +238,7 @@ public class RabbitMQConfig {
     }
 
     @Bean
-    public Map<Class<? extends Throwable>, Boolean> retryableExceptionMap(
-            @Value("${rabbitmq.exceptions.retry:}") String retryExceptionClassNames,
-            @Value("${rabbitmq.exceptions.dlq:}") String dlqExceptionClassNames) {
+    public Map<Class<? extends Throwable>, Boolean> setRetryableExceptionMap() {
 
         Map<Class<? extends Throwable>, Boolean> retryableExceptions = new HashMap<>();
 

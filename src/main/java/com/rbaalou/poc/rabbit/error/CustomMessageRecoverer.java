@@ -1,13 +1,11 @@
-package com.cegedim.etrust.poc.rabbit.error;
+package com.rbaalou.poc.rabbit.error;
 
-import com.cegedim.etrust.poc.rabbit.model.Message;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.retry.MessageRecoverer;
 import org.springframework.amqp.rabbit.support.ListenerExecutionFailedException;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -19,20 +17,20 @@ import java.util.Map;
  * 
  * It uses reflection to determine if an exception is retryable based on the configuration
  * in application.properties, and uses the MessageErrorHandler to store failed messages.
+ *
+ * @author rbaalou
  */
 @Component
 public class CustomMessageRecoverer implements MessageRecoverer {
 
     private static final Logger logger = LoggerFactory.getLogger(CustomMessageRecoverer.class);
 
-    @Autowired
-    private MessageErrorHandler messageErrorHandler;
+    private final  Map<Class<? extends Throwable>, Boolean> retryableExceptionsMap;
 
-    @Autowired
-    private ObjectMapper objectMapper;
 
-    @Autowired
-    private Map<Class<? extends Throwable>, Boolean> retryableExceptionsMap;
+    public CustomMessageRecoverer(Map<Class<? extends Throwable>, Boolean> retryableExceptionsMap) {
+        this.retryableExceptionsMap = retryableExceptionsMap;
+    }
 
 
     @Override
@@ -43,21 +41,17 @@ public class CustomMessageRecoverer implements MessageRecoverer {
 
             Class<?> rootClass = rootCause.getClass();
 
-            boolean shouldSendToDlq = true; // default to DLQ
+            boolean shouldSendToDlq = true;
             for (Class<? extends Throwable> exceptionClass : retryableExceptionsMap.keySet()) {
                 if (exceptionClass.isAssignableFrom(rootClass)) {
-                    shouldSendToDlq = !retryableExceptionsMap.get(exceptionClass); // false means retryable
+                    shouldSendToDlq = !retryableExceptionsMap.get(exceptionClass) ;
                     break;
                 }
             }
 
-            Message appMessage = objectMapper.readValue(message.getBody(), Message.class);
-            messageErrorHandler.handleProcessingException(appMessage, new Exception(rootCause));
 
             if (shouldSendToDlq) {
                 throw new AmqpRejectAndDontRequeueException("Sending to DLQ", rootCause);
-            } else {
-                logger.warn("Retryable exception exhausted retries: {}", rootClass.getName());
             }
 
         } catch (Exception e) {

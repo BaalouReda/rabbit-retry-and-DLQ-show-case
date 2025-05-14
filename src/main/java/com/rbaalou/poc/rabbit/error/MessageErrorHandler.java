@@ -1,10 +1,10 @@
-package com.cegedim.etrust.poc.rabbit.error;
+package com.rbaalou.poc.rabbit.error;
 
-import com.cegedim.etrust.poc.rabbit.entity.FailedMessage;
-import com.cegedim.etrust.poc.rabbit.model.Message;
-import com.cegedim.etrust.poc.rabbit.repository.FailedMessageRepository;
-import com.cegedim.etrust.poc.rabbit.error.MessageProcessingException.InvalidMessageException;
-import com.cegedim.etrust.poc.rabbit.error.MessageProcessingException.UnsupportedMessageTypeException;
+import com.rbaalou.poc.rabbit.entity.FailedMessage;
+import com.rbaalou.poc.rabbit.model.Message;
+import com.rbaalou.poc.rabbit.repository.FailedMessageRepository;
+import com.rbaalou.poc.rabbit.error.MessageProcessingException.InvalidMessageException;
+import com.rbaalou.poc.rabbit.error.MessageProcessingException.UnsupportedMessageTypeException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
